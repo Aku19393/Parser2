@@ -67,20 +67,18 @@ public sealed class ConversionContext
         return false;
     }
 
-    /// <summary>Добавляет одно общее предупреждение о тестах, файлов которых в исходном пакете не нашлось.</summary>
+    /// <summary>Останавливает конвертацию, если исходный пакет не содержит обязательных файлов тестов.</summary>
     public void ReportMissingTestFiles()
     {
         if (missing.Count == 0) return;
         string examples = string.Join("; ", missing.Take(3));
-        Warn($"В исходном пакете не найдено файлов тестов: {missing.Count} (например: {examples}). " +
-             "В новом пакете они указаны в описании, но самих файлов нет (так бывает, если тесты создаются генератором).");
-        missing.Clear();
+        throw new ParseException($"В исходном пакете отсутствуют файлы тестов: {missing.Count} ({examples}). Сначала создайте недостающие тесты/ответы.");
     }
 
     /// <summary>
     /// Копирует проверяющую программу или интерактор под именем targetStem + исходное расширение.
     /// Возвращает имя файла в новом пакете, чтобы писатель мог сослаться на него; null, если программы у задачи нет.
-    /// Если файла в пакете нет (в архиве лежит только описание), имя всё равно возвращается, а в предупреждение попадает пропажа.
+    /// Если явно указанный файл не найден, конвертация завершается ошибкой.
     /// </summary>
     public string? CopyProgram(string? sourcePath, string targetStem, string what)
     {
@@ -90,7 +88,7 @@ public sealed class ConversionContext
         string target = targetStem + extension.ToLowerInvariant();
         if (found == null)
         {
-            Warn($"Файл {what} «{sourcePath}» не найден в исходном пакете: в новом пакете он указан как {target}, но сам не скопирован.");
+            throw new ParseException($"Файл {what} «{sourcePath}» не найден в исходном пакете.");
         }
         else
         {
@@ -113,7 +111,7 @@ public sealed class ConversionContext
         if (string.IsNullOrWhiteSpace(path)) return null;
         string clean = ProblemInfo.Builder.Clean(path)!;
         if (Source.Exists(clean)) return clean;
-        if (!byStem) return null;
+        if (!byStem || Path.GetExtension(clean).Length != 0) return null;
 
         string dir = clean.Contains('/') ? clean.Substring(0, clean.LastIndexOf('/')) : "";
         string name = clean.Substring(dir.Length == 0 ? 0 : dir.Length + 1);

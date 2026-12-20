@@ -15,6 +15,7 @@ public sealed class Pcms2Writer : IProblemWriter
     public void Write(ConversionContext ctx)
     {
         ProblemInfo info = ctx.Info;
+        if (Statements.Find(info, ctx.Source) != null) ctx.Warn("Файл или текст условия не переносится в данном выходном формате.");
         ConversionPlan plan = ConversionPlan.Create(info, GroupIdStyle.Numeric);
         foreach (string w in plan.Warnings) ctx.Warn(w);
         if (plan.HasOverlaps)
@@ -41,14 +42,21 @@ public sealed class Pcms2Writer : IProblemWriter
             group.Add(new XAttribute("score", "sum"));
             group.Add(new XAttribute("feedback", "outcome"));
             int sum = g.Tests.Sum(t => t.Source.Points ?? 0);
-            int bonus = g.Points == null ? 0 : Math.Max(0, g.Points.Value - sum);
+            bool preserveTotal = g.Points.HasValue && g.Points.Value < sum;
+            if (preserveTotal) ctx.Warn($"PCMS2: сумма баллов тестов группы {g.Id} выше балла группы; сохранён балл группы, отдельные баллы обнулены.");
+            int bonus = g.Points == null ? 0 : preserveTotal ? g.Points.Value : g.Points.Value - sum;
             group.Add(new XAttribute("group-bonus", bonus));
             group.Add(new XAttribute("require-previous", "false"));
             if (g.Requires.Count > 0)
             {
                 group.Add(new XAttribute("require-groups", string.Join(" ", g.Requires.Select(r => r.Position))));
             }
-            foreach (PlannedTest t in g.Tests) group.Add(TestElement(ctx, t, width));
+            foreach (PlannedTest t in g.Tests)
+            {
+                var element = TestElement(ctx, t, width);
+                if (preserveTotal) element.SetAttributeValue("points", 0);
+                group.Add(element);
+            }
             testset.Add(group);
         }
         foreach (PlannedTest t in plan.Ungrouped) testset.Add(TestElement(ctx, t, width));

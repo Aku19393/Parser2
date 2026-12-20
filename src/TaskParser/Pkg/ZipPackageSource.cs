@@ -12,7 +12,8 @@ public sealed class ZipPackageSource : IPackageSource
     {
         Name = Path.GetFileName(file);
         zip = ZipFile.OpenRead(file);
-        index = new EntryIndex(zip.Entries.Where(e => e.Name.Length > 0).Select(e => e.FullName));
+        try { index = new EntryIndex(zip.Entries.Where(e => e.Name.Length > 0).Select(e => e.FullName)); }
+        catch { zip.Dispose(); throw; }
     }
 
     public string Name { get; }

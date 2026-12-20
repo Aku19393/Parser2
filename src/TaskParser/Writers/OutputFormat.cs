@@ -30,11 +30,11 @@ public static class OutputFormat
     /// <summary>Секунды без лишних нулей: 1000 -> "1", 1500 -> "1.5", 250 -> "0.25".</summary>
     public static string Seconds(long millis) =>
         millis % 1000 == 0 ? (millis / 1000).ToString(CultureInfo.InvariantCulture)
-                           : (millis / 1000.0).ToString("0.###", CultureInfo.InvariantCulture);
+                           : (millis / 1000m).ToString("0.###", CultureInfo.InvariantCulture);
 
     /// <summary>Время в виде PCMS2 (IOI): "2.0s".</summary>
     public static string IoiSeconds(long millis) =>
-        (millis / 1000.0).ToString("0.0##", CultureInfo.InvariantCulture) + "s";
+        (millis / 1000m).ToString("0.0##", CultureInfo.InvariantCulture) + "s";
 
     /// <summary>Память в формате CATS: мегабайты по умолчанию, иначе с суффиксом K или B.</summary>
     public static string CatsMemory(long bytes) =>

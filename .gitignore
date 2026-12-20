@@ -4,3 +4,7 @@ build/
 *.zip
 *.ZIP
 .vs/
+!tests/fixtures/*.zip
+dist/
+__pycache__/
+*.pyc

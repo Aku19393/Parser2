@@ -17,6 +17,7 @@ public sealed class CatsWriter : IProblemWriter
         ProblemInfo info = ctx.Info;
         ConversionPlan plan = ConversionPlan.Create(info, GroupIdStyle.Named);
         foreach (string w in plan.Warnings) ctx.Warn(w);
+        foreach (var g in plan.Groups.Where(g => g.AllTestIndices.Count == 0)) ctx.Warn($"CATS: пустая группа {g.OldId} и зависимости на неё не записываются.");
 
         string title = info.Name ?? "Задача";
         var problem = new XElement("Problem",
@@ -73,7 +74,8 @@ public sealed class CatsWriter : IProblemWriter
                 new XAttribute("name", g.Id),
                 new XAttribute("tests", OutputFormat.Ranges(g.AllTestIndices)));
             if (g.Points != null) set.Add(new XAttribute("points", g.Points.Value));
-            if (g.Requires.Count > 0) set.Add(new XAttribute("depends_on", string.Join(",", g.Requires.Select(r => r.Id))));
+            var requires = g.Requires.Where(r => r.AllTestIndices.Count > 0).Select(r => r.Id).ToList();
+            if (requires.Count > 0) set.Add(new XAttribute("depends_on", string.Join(",", requires)));
             if (!string.IsNullOrWhiteSpace(g.Name)) set.Add(new XAttribute("comment", g.Name));
             problem.Add(set);
         }

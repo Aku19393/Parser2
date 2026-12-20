@@ -62,7 +62,9 @@ public sealed class EjudgeParser : IProblemParser
         cfg.TryGetValue("test_pat", out string? testPattern);
         cfg.TryGetValue("use_corr", out string? useCorr);
         cfg.TryGetValue("corr_pat", out string? corrPattern);
+        testPattern ??= "%02d";
         string? answerPattern = useCorr == "0" ? null : corrPattern;
+        if (answerPattern == null && useCorr == "1") answerPattern = "%02d.a";
         if (source.Exists(ValuerCfg))
         {
             ReadValuer(ValuerParser.Parse(source.ReadText(ValuerCfg)), testPattern, answerPattern, b);

@@ -15,15 +15,17 @@ public sealed class EjudgeWriter : IProblemWriter
     public void Write(ConversionContext ctx)
     {
         ProblemInfo info = ctx.Info;
+        if (Statements.Find(info, ctx.Source) != null) ctx.Warn("Файл или текст условия не переносится в данном выходном формате.");
         ConversionPlan plan = ConversionPlan.Create(info, GroupIdStyle.Numeric);
         foreach (string w in plan.Warnings) ctx.Warn(w);
+        foreach (var g in plan.Groups.Where(g => g.Tests.Count == 0)) ctx.Warn($"EJUDGE: пустая группа {g.OldId} и зависимости на неё не записываются.");
         if (plan.HasOverlaps)
         {
             ctx.Warn("EJUDGE: в valuer.cfg группа - это диапазон тестов, поэтому тесты, входившие в несколько групп, оставлены в первой из них.");
         }
 
         int width = plan.NumberWidth;
-        bool hasAnswers = plan.Tests.Any(t => t.Source.OutputPath != null || t.Source.OutputText != null);
+        bool hasAnswers = plan.Tests.Any(t => t.Source.OutputPath != null || t.Source.OutputText != null || t.Source.Output != null);
         foreach (PlannedTest t in plan.Tests)
         {
             string number = OutputFormat.Number(t.Index, width);
@@ -40,7 +42,7 @@ public sealed class EjudgeWriter : IProblemWriter
         }
 
         ctx.WriteText("problem.cfg", ProblemCfg(ctx, width, hasAnswers, checker, interactor));
-        string? valuer = ValuerCfg(plan);
+        string? valuer = ValuerCfg(ctx, plan);
         if (valuer != null) ctx.WriteText("valuer.cfg", valuer);
     }
 
@@ -76,7 +78,7 @@ public sealed class EjudgeWriter : IProblemWriter
     }
 
     /// <summary>valuer.cfg нужен только если есть группы или баллы. Без них все тесты равноправны и достаточно problem.cfg.</summary>
-    private static string? ValuerCfg(ConversionPlan plan)
+    private static string? ValuerCfg(ConversionContext ctx, ConversionPlan plan)
     {
         var sb = new StringBuilder();
         if (plan.Groups.Count > 0)
@@ -86,26 +88,34 @@ public sealed class EjudgeWriter : IProblemWriter
                 int first = g.Tests[0].Index;
                 int last = g.Tests[^1].Index;
                 int? points = g.Points ?? PointsOfTests(g.Tests);
-                AppendGroup(sb, g.Id, first, last, points ?? 0, g.Requires.Where(r => r.Tests.Count > 0).Select(r => r.Id));
+                var scores = g.Tests.Select(t => t.Source.Points).Distinct().ToList();
+                if (scores.Count > 1) ctx.Warn($"EJUDGE: группа {g.Id} имеет разные баллы тестов; сохранён общий балл группы.");
+                AppendGroup(sb, g.Id, first, last, points ?? 0, g.Requires.Where(r => r.Tests.Count > 0).Select(r => r.Id), scores.Count == 1 ? scores[0] : null);
             }
             if (plan.Ungrouped.Count > 0)
             {
-                int nextId = plan.Groups.Select(g => int.TryParse(g.Id, out int n) ? n : 0).Max() + 1;
-                AppendGroup(sb, nextId.ToString(), plan.Ungrouped[0].Index, plan.Ungrouped[^1].Index, 0, Array.Empty<string>());
+                var used = plan.Groups.Select(g => g.Id).ToHashSet();
+                int nextId = 1;
+                foreach (var t in plan.Ungrouped)
+                {
+                    while (!used.Add(nextId.ToString())) nextId++;
+                    AppendGroup(sb, nextId.ToString(), t.Index, t.Index, t.Source.Points ?? 0, Array.Empty<string>(), t.Source.Points);
+                }
             }
             return sb.Length == 0 ? null : sb.ToString();
         }
         if (!plan.Tests.Any(t => t.Source.Points is > 0)) return null;
         // Баллы за отдельные тесты без групп: каждому тесту своя группа.
-        foreach (PlannedTest t in plan.Tests) AppendGroup(sb, t.Index.ToString(), t.Index, t.Index, t.Source.Points ?? 0, Array.Empty<string>());
+        foreach (PlannedTest t in plan.Tests) AppendGroup(sb, t.Index.ToString(), t.Index, t.Index, t.Source.Points ?? 0, Array.Empty<string>(), t.Source.Points);
         return sb.ToString();
     }
 
-    private static void AppendGroup(StringBuilder sb, string id, int first, int last, int score, IEnumerable<string> requires)
+    private static void AppendGroup(StringBuilder sb, string id, int first, int last, int score, IEnumerable<string> requires, int? testScore = null)
     {
         sb.Append("group ").Append(id).Append(" {\n");
         sb.Append("  tests ").Append(first).Append('-').Append(last).Append(";\n");
         sb.Append("  score ").Append(score).Append(";\n");
+        if (testScore.HasValue) sb.Append("  test_score ").Append(testScore.Value).Append(";\n");
         List<string> req = requires.ToList();
         if (req.Count > 0) sb.Append("  requires ").Append(string.Join(", ", req)).Append(";\n");
         sb.Append("}\n");
@@ -121,5 +131,5 @@ public sealed class EjudgeWriter : IProblemWriter
     private static string Command(string file) =>
         ConversionContext.IsSourceCode(file) ? Path.GetFileNameWithoutExtension(file) : file;
 
-    private static string Quote(string value) => "\"" + value.Replace("\"", "'").Replace("\n", " ").Replace("\r", "") + "\"";
+    private static string Quote(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", " ").Replace("\r", "") + "\"";
 }

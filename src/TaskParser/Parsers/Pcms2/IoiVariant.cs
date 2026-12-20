@@ -138,7 +138,7 @@ internal sealed class IoiVariant : IPcms2Variant
             {
                 throw new ParseException($"PCMS2: группа {number} требует несуществующую группу {n} (в наборе групп: {totalGroups})");
             }
-            if (!result.Contains(id)) result.Add(id);
+            if (!result.Contains(n.ToString())) result.Add(n.ToString());
         }
         if (XmlUtil.Attr(group, "require-previous") == "true" && number > 1)
         {

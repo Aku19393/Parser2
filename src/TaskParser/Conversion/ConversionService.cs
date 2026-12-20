@@ -47,7 +47,9 @@ public sealed class ConversionService
         using IPackageSource source = opener.Open(sourcePath);
         ProblemInfo info = parser.Parse(source);
 
-        IPackageSink sink = sinks.Create(targetPath);
+        PackageValidation.CheckModel(info);
+        using var staged = new StagedPackage(sourcePath, targetPath);
+        IPackageSink sink = sinks.Create(staged.PathName);
         var context = new ConversionContext(info, source, sink);
         bool done = false;
         try
@@ -66,7 +68,13 @@ public sealed class ConversionService
             if (done) sink.Dispose();
             else sink.Discard();
         }
-        return new ConversionResult(parser.FormatName, writer.FormatName, source.Name, sink.Name,
+        IProblemParser targetParser = parsers.Find(to) ?? throw new ParseException("Нет парсера для проверки выходного формата.");
+        using (IPackageSource result = opener.Open(staged.PathName))
+        {
+            PackageValidation.CheckResult(info, source, targetParser.Parse(result), result);
+        }
+        staged.Publish();
+        return new ConversionResult(parser.FormatName, writer.FormatName, source.Name, Path.GetFileName(targetPath),
             info.Tests.Count, info.Groups.Count, context.FilesWritten, context.Warnings);
     }
 }

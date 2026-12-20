@@ -33,7 +33,7 @@ public static class PackagePath
     {
         string p = path.Replace('\\', '/').TrimStart('/');
         string[] parts = p.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 0 || parts.Any(x => x == ".." || x == "."))
+        if (parts.Length == 0 || parts.Any(x => x == ".." || x == "." || x.Contains(':') || x.Contains('\0')))
         {
             throw new IOException($"Недопустимый путь внутри пакета: '{path}'");
         }

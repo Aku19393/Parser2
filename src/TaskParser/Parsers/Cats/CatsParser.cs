@@ -212,6 +212,8 @@ public sealed class CatsParser : IProblemParser
         public string? OutputPath;
         public string? InputText;
         public string? OutputText;
+        public bool HasInputRule;
+        public bool HasOutputRule;
     }
 
     /// <summary>Правило из одного тега &lt;Test&gt; или &lt;TestRange&gt;.</summary>
@@ -300,36 +302,40 @@ public sealed class CatsParser : IProblemParser
     /// <summary>Реальные файлы теста для конвертера: путь из src либо текст, записанный прямо в XML.</summary>
     private static void FillFiles(TestDraft d, int index, Rule rule, bool overrideValues)
     {
-        if (rule.In != null && (overrideValues || (d.InputPath == null && d.InputText == null)))
+        if (rule.In != null && (overrideValues || !d.HasInputRule))
         {
+            d.HasInputRule = true;
             string? src = XmlUtil.Attr(rule.In, "src");
             if (src != null)
             {
                 d.InputPath = ProblemInfo.Builder.Clean(IndexPatterns.CatsVariables(src, index));
                 d.InputText = null;
             }
-            else if (XmlUtil.Attr(rule.In, "use") == null)
+            else
             {
-                d.InputText = RawText(rule.In);
+                d.InputPath = null;
+                d.InputText = XmlUtil.Attr(rule.In, "use") == null ? RawText(rule.In) : null;
             }
         }
-        if (rule.Out != null && (overrideValues || (d.OutputPath == null && d.OutputText == null)))
+        if (rule.Out != null && (overrideValues || !d.HasOutputRule))
         {
+            d.HasOutputRule = true;
             string? src = XmlUtil.Attr(rule.Out, "src");
             if (src != null)
             {
                 d.OutputPath = ProblemInfo.Builder.Clean(IndexPatterns.CatsVariables(src, index));
                 d.OutputText = null;
             }
-            else if (XmlUtil.Attr(rule.Out, "use") == null)
+            else
             {
-                d.OutputText = RawText(rule.Out);
+                d.OutputPath = null;
+                d.OutputText = XmlUtil.Attr(rule.Out, "use") == null ? RawText(rule.Out) : null;
             }
         }
     }
 
-    /// <summary>Текст внутри &lt;In&gt;/&lt;Out&gt; сохраняется как есть (пробелы и переводы строк значимы); пустой текст - null.</summary>
-    private static string? RawText(XElement e) => e.Value.Length == 0 || string.IsNullOrWhiteSpace(e.Value) ? null : e.Value;
+    /// <summary>Текст внутри &lt;In&gt;/&lt;Out&gt; сохраняется как есть (пробелы и переводы строк значимы); включая пустой текст.</summary>
+    private static string RawText(XElement e) => e.Value;
 
     private static string? DescribeInput(XElement? element, int index)
     {

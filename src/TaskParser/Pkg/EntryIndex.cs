@@ -16,7 +16,7 @@ internal sealed class EntryIndex
         {
             string n = Normalize(raw);
             if (n.Length == 0 || n.EndsWith('/') || n.StartsWith("__MACOSX/", StringComparison.Ordinal)) continue;
-            normalized[n] = raw;
+            if (!normalized.TryAdd(n, raw)) throw new IOException($"Повторяющийся путь в пакете: {n}");
         }
         string prefix = CommonTopFolder(normalized.Keys);
         foreach (var e in normalized) rawByPath[e.Key.Substring(prefix.Length)] = e.Value;

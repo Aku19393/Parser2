@@ -30,7 +30,7 @@ public static class XmlUtil
         try
         {
             using XmlReader reader = XmlReader.Create(input, settings);
-            return XDocument.Load(reader).Root
+            return XDocument.Load(reader, LoadOptions.PreserveWhitespace).Root
                    ?? throw new ParseException($"Файл {fileName} не содержит корневого элемента");
         }
         catch (XmlException e)

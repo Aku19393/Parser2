@@ -165,7 +165,7 @@ public sealed class ConversionPlan
                 break;
             case GroupIdStyle.Numeric:
                 bool keep = groups.All(g => int.TryParse(g.OldId, out int n) && n >= 0)
-                            && groups.Select(g => g.OldId).Distinct().Count() == groups.Count;
+                            && groups.Select(g => int.Parse(g.OldId)).Distinct().Count() == groups.Count;
                 foreach (PlannedGroup g in groups) g.Id = keep ? int.Parse(g.OldId).ToString() : g.Position.ToString();
                 break;
             case GroupIdStyle.Named:
@@ -222,9 +222,10 @@ public sealed class ConversionPlan
     {
         Match m = NumberSpec.Match(spec.Trim());
         if (!m.Success) return null;
-        int from = int.Parse(m.Groups[1].Value);
-        int to = m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : from;
-        int step = m.Groups[3].Success ? Math.Max(1, int.Parse(m.Groups[3].Value)) : 1;
+        if (!int.TryParse(m.Groups[1].Value, out int from)) return null;
+        int to = from, step = 1;
+        if (m.Groups[2].Success && !int.TryParse(m.Groups[2].Value, out to)) return null;
+        if (m.Groups[3].Success && (!int.TryParse(m.Groups[3].Value, out step) || step < 1)) return null;
         var result = new HashSet<int>();
         for (long i = from; i <= to && result.Count < 100_000; i += step) result.Add((int)i);
         return result;
